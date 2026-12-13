@@ -1,0 +1,6 @@
+{
+  "name": "AI Smart Data Cleaner",
+  "description": "Intelligent data cleaning workbench for CSV and Excel datasets with automated quality analysis, smart rules, and conversational AI assistance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,190 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and aggregate processing counters.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["user", "admin"], "maxLength": 20 },
+        "status": { "type": "string", "enum": ["active", "suspended"], "maxLength": 20 },
+        "totalFilesUploaded": { "type": "integer" },
+        "totalRecordsProcessed": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "status", "totalFilesUploaded", "totalRecordsProcessed", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authoritative admin membership record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "Dataset": {
+      "title": "Dataset",
+      "description": "Uploaded CSV or Excel dataset metadata and quality metrics.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "name": { "type": "string", "maxLength": 200 },
+        "fileType": { "type": "string", "enum": ["csv", "xlsx", "xls"], "maxLength": 10 },
+        "fileSize": { "type": "integer" },
+        "rowCount": { "type": "integer" },
+        "cleanedRowCount": { "type": "integer" },
+        "columnCount": { "type": "integer" },
+        "columns": { "type": "array" },
+        "qualityScoreBefore": { "type": "number" },
+        "qualityScoreAfter": { "type": "number" },
+        "missingCount": { "type": "integer" },
+        "duplicateCount": { "type": "integer" },
+        "invalidCount": { "type": "integer" },
+        "cellsModified": { "type": "integer" },
+        "status": { "type": "string", "enum": ["uploaded", "analyzed", "cleaned"], "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "ownerEmail", "name", "fileType", "fileSize", "rowCount", "cleanedRowCount", "columnCount", "columns", "qualityScoreBefore", "qualityScoreAfter", "missingCount", "duplicateCount", "invalidCount", "cellsModified", "status", "createdAt", "updatedAt"]
+    },
+    "DatasetChunk": {
+      "title": "DatasetChunk",
+      "description": "Chunked row payload belonging to a parent dataset (original or cleaned).",
+      "type": "object",
+      "properties": {
+        "datasetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["original", "cleaned"], "maxLength": 20 },
+        "chunkIndex": { "type": "integer" },
+        "rows": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["datasetId", "ownerId", "kind", "chunkIndex", "rows", "createdAt"]
+    },
+    "CleaningHistory": {
+      "title": "CleaningHistory",
+      "description": "Record of executed cleaning operations and quality improvements.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "datasetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "datasetName": { "type": "string", "maxLength": 200 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "operations": { "type": "array" },
+        "aiAssisted": { "type": "boolean" },
+        "originalRowCount": { "type": "integer" },
+        "finalRowCount": { "type": "integer" },
+        "cellsModified": { "type": "integer" },
+        "qualityScoreBefore": { "type": "number" },
+        "qualityScoreAfter": { "type": "number" },
+        "status": { "type": "string", "enum": ["completed", "reverted", "failed"], "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "datasetId", "datasetName", "ownerId", "ownerEmail", "operations", "aiAssisted", "originalRowCount", "finalRowCount", "cellsModified", "qualityScoreBefore", "qualityScoreAfter", "status", "createdAt"]
+    },
+    "AiSuggestion": {
+      "title": "AiSuggestion",
+      "description": "AI-recommended cleaning operation awaiting user approval or rejection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "datasetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "operationType": { "type": "string", "maxLength": 60 },
+        "targetColumn": { "type": "string", "maxLength": 120 },
+        "impactSummary": { "type": "string", "maxLength": 300 },
+        "confidence": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"], "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "datasetId", "ownerId", "title", "description", "operationType", "targetColumn", "impactSummary", "confidence", "status", "createdAt", "updatedAt"]
+    },
+    "DataQualityReport": {
+      "title": "DataQualityReport",
+      "description": "Before-and-after data quality summary report for an analyzed or cleaned dataset.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "datasetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "datasetName": { "type": "string", "maxLength": 200 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "qualityScoreBefore": { "type": "number" },
+        "qualityScoreAfter": { "type": "number" },
+        "totalRowsBefore": { "type": "integer" },
+        "totalRowsAfter": { "type": "integer" },
+        "missingValuesBefore": { "type": "integer" },
+        "missingValuesAfter": { "type": "integer" },
+        "duplicatesBefore": { "type": "integer" },
+        "duplicatesAfter": { "type": "integer" },
+        "invalidValuesBefore": { "type": "integer" },
+        "invalidValuesAfter": { "type": "integer" },
+        "operationsApplied": { "type": "array" },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "datasetId", "datasetName", "ownerId", "qualityScoreBefore", "qualityScoreAfter", "totalRowsBefore", "totalRowsAfter", "missingValuesBefore", "missingValuesAfter", "duplicatesBefore", "duplicatesAfter", "invalidValuesBefore", "invalidValuesAfter", "operationsApplied", "summary", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Security and activity audit log entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "action": { "type": "string", "maxLength": 80 },
+        "resourceId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userEmail", "action", "resourceId", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Stores user profile metadata and role."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Stores authoritative admin access markers."
+    },
+    "/datasets/{datasetId}": {
+      "schema": { "$ref": "#/entities/Dataset" },
+      "description": "Stores uploaded dataset metadata and quality metrics."
+    },
+    "/datasets/{datasetId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/DatasetChunk" },
+      "description": "Stores original and cleaned row chunks for a dataset."
+    },
+    "/cleaningHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/CleaningHistory" },
+      "description": "Stores executed data cleaning job history."
+    },
+    "/aiSuggestions/{suggestionId}": {
+      "schema": { "$ref": "#/entities/AiSuggestion" },
+      "description": "Stores AI cleaning recommendations per dataset."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/DataQualityReport" },
+      "description": "Stores data quality comparison reports."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Stores security and user activity audit logs."
+    }
+  }
+}

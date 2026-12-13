@@ -1,0 +1,349 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'gagandakholkar@gmail.com'
+      );
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    // Entity Validators
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'status', 'totalFilesUploaded', 'totalRecordsProcessed', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'totalFilesUploaded', 'totalRecordsProcessed', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        data.role in ['user', 'admin'] &&
+        data.status in ['active', 'suspended'] &&
+        data.totalFilesUploaded is int && data.totalFilesUploaded >= 0 &&
+        data.totalRecordsProcessed is int && data.totalRecordsProcessed >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidDataset(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'ownerEmail', 'name', 'fileType', 'fileSize', 'rowCount', 'cleanedRowCount', 'columnCount', 'columns', 'qualityScoreBefore', 'qualityScoreAfter', 'missingCount', 'duplicateCount', 'invalidCount', 'cellsModified', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'ownerEmail', 'name', 'fileType', 'fileSize', 'rowCount', 'cleanedRowCount', 'columnCount', 'columns', 'qualityScoreBefore', 'qualityScoreAfter', 'missingCount', 'duplicateCount', 'invalidCount', 'cellsModified', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 254 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+        data.fileType in ['csv', 'xlsx', 'xls'] &&
+        data.fileSize is int && data.fileSize >= 0 && data.fileSize <= 52428800 &&
+        data.rowCount is int && data.rowCount >= 0 && data.rowCount <= 100000 &&
+        data.cleanedRowCount is int && data.cleanedRowCount >= 0 && data.cleanedRowCount <= 100000 &&
+        data.columnCount is int && data.columnCount >= 0 && data.columnCount <= 100 &&
+        data.columns is list && data.columns.size() <= 100 &&
+        data.qualityScoreBefore is number && data.qualityScoreBefore >= 0 && data.qualityScoreBefore <= 100 &&
+        data.qualityScoreAfter is number && data.qualityScoreAfter >= 0 && data.qualityScoreAfter <= 100 &&
+        data.missingCount is int && data.missingCount >= 0 &&
+        data.duplicateCount is int && data.duplicateCount >= 0 &&
+        data.invalidCount is int && data.invalidCount >= 0 &&
+        data.cellsModified is int && data.cellsModified >= 0 &&
+        data.status in ['uploaded', 'analyzed', 'cleaned'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDatasetChunk(data) {
+      return data.keys().hasAll(['datasetId', 'ownerId', 'kind', 'chunkIndex', 'rows', 'createdAt']) &&
+        data.keys().hasOnly(['datasetId', 'ownerId', 'kind', 'chunkIndex', 'rows', 'createdAt']) &&
+        isValidId(data.datasetId) &&
+        isValidId(data.ownerId) &&
+        data.kind in ['original', 'cleaned'] &&
+        data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 500 &&
+        data.rows is list && data.rows.size() <= 250 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCleaningHistory(data) {
+      return data.keys().hasAll(['id', 'datasetId', 'datasetName', 'ownerId', 'ownerEmail', 'operations', 'aiAssisted', 'originalRowCount', 'finalRowCount', 'cellsModified', 'qualityScoreBefore', 'qualityScoreAfter', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'datasetId', 'datasetName', 'ownerId', 'ownerEmail', 'operations', 'aiAssisted', 'originalRowCount', 'finalRowCount', 'cellsModified', 'qualityScoreBefore', 'qualityScoreAfter', 'status', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.datasetId) &&
+        data.datasetName is string && data.datasetName.size() >= 1 && data.datasetName.size() <= 200 &&
+        isValidId(data.ownerId) &&
+        data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 254 &&
+        data.operations is list && data.operations.size() <= 50 &&
+        (data.operations.size() == 0 || data.operations[0] is string) &&
+        data.aiAssisted is bool &&
+        data.originalRowCount is int && data.originalRowCount >= 0 &&
+        data.finalRowCount is int && data.finalRowCount >= 0 &&
+        data.cellsModified is int && data.cellsModified >= 0 &&
+        data.qualityScoreBefore is number && data.qualityScoreBefore >= 0 && data.qualityScoreBefore <= 100 &&
+        data.qualityScoreAfter is number && data.qualityScoreAfter >= 0 && data.qualityScoreAfter <= 100 &&
+        data.status in ['completed', 'reverted', 'failed'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAiSuggestion(data) {
+      return data.keys().hasAll(['id', 'datasetId', 'ownerId', 'title', 'description', 'operationType', 'targetColumn', 'impactSummary', 'confidence', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'datasetId', 'ownerId', 'title', 'description', 'operationType', 'targetColumn', 'impactSummary', 'confidence', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.datasetId) &&
+        isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 1000 &&
+        data.operationType is string && data.operationType.size() >= 1 && data.operationType.size() <= 60 &&
+        data.targetColumn is string && data.targetColumn.size() <= 120 &&
+        data.impactSummary is string && data.impactSummary.size() <= 300 &&
+        data.confidence is number && data.confidence >= 0 && data.confidence <= 100 &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['id', 'datasetId', 'datasetName', 'ownerId', 'qualityScoreBefore', 'qualityScoreAfter', 'totalRowsBefore', 'totalRowsAfter', 'missingValuesBefore', 'missingValuesAfter', 'duplicatesBefore', 'duplicatesAfter', 'invalidValuesBefore', 'invalidValuesAfter', 'operationsApplied', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'datasetId', 'datasetName', 'ownerId', 'qualityScoreBefore', 'qualityScoreAfter', 'totalRowsBefore', 'totalRowsAfter', 'missingValuesBefore', 'missingValuesAfter', 'duplicatesBefore', 'duplicatesAfter', 'invalidValuesBefore', 'invalidValuesAfter', 'operationsApplied', 'summary', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.datasetId) &&
+        data.datasetName is string && data.datasetName.size() >= 1 && data.datasetName.size() <= 200 &&
+        isValidId(data.ownerId) &&
+        data.qualityScoreBefore is number && data.qualityScoreBefore >= 0 && data.qualityScoreBefore <= 100 &&
+        data.qualityScoreAfter is number && data.qualityScoreAfter >= 0 && data.qualityScoreAfter <= 100 &&
+        data.totalRowsBefore is int && data.totalRowsBefore >= 0 &&
+        data.totalRowsAfter is int && data.totalRowsAfter >= 0 &&
+        data.missingValuesBefore is int && data.missingValuesBefore >= 0 &&
+        data.missingValuesAfter is int && data.missingValuesAfter >= 0 &&
+        data.duplicatesBefore is int && data.duplicatesBefore >= 0 &&
+        data.duplicatesAfter is int && data.duplicatesAfter >= 0 &&
+        data.invalidValuesBefore is int && data.invalidValuesBefore >= 0 &&
+        data.invalidValuesAfter is int && data.invalidValuesAfter >= 0 &&
+        data.operationsApplied is list && data.operationsApplied.size() <= 50 &&
+        (data.operationsApplied.size() == 0 || data.operationsApplied[0] is string) &&
+        data.summary is string && data.summary.size() <= 2000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'userId', 'userEmail', 'action', 'resourceId', 'details', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'userEmail', 'action', 'resourceId', 'details', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        data.resourceId is string && data.resourceId.size() <= 128 &&
+        data.details is string && data.details.size() <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    // Users Collection
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().role == 'user' || (incoming().role == 'admin' && request.auth.token.email == 'gagandakholkar@gmail.com')) &&
+        incoming().status == 'active';
+      allow update: if isValidId(userId) &&
+        resource != null &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'totalFilesUploaded', 'totalRecordsProcessed', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && resource != null && isAdmin();
+    }
+
+    // Admins Registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().uid == userId &&
+        incoming().grantedAt == request.time &&
+        (isAdmin() || (isOwner(userId) && request.auth.token.email == 'gagandakholkar@gmail.com'));
+      allow update, delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Datasets Collection
+    match /datasets/{datasetId} {
+      allow get: if isValidId(datasetId) && isSignedIn() && (isAdmin() || (resource != null && isOwner(existing().ownerId)));
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(datasetId) &&
+        isSignedIn() &&
+        isValidDataset(incoming()) &&
+        incoming().id == datasetId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(datasetId) &&
+        resource != null &&
+        isValidDataset(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().ownerEmail == existing().ownerEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'cleanedRowCount', 'columnCount', 'columns', 'qualityScoreAfter', 'missingCount', 'duplicateCount', 'invalidCount', 'cellsModified', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(datasetId) && resource != null && (isOwner(existing().ownerId) || isAdmin());
+
+      // Master Gate Subcollection: Chunks
+      match /chunks/{chunkId} {
+        allow get: if isValidId(datasetId) && isValidId(chunkId) && isSignedIn() && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/datasets/$(datasetId)).data.ownerId == request.auth.uid
+        );
+        allow list: if isValidId(datasetId) && (
+          isAdmin() ||
+          (isSignedIn() && existing().ownerId == request.auth.uid)
+        );
+        allow create: if isValidId(datasetId) && isValidId(chunkId) &&
+          isSignedIn() &&
+          isValidDatasetChunk(incoming()) &&
+          incoming().datasetId == datasetId &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/datasets/$(datasetId)) &&
+          get(/databases/$(database)/documents/datasets/$(datasetId)).data.ownerId == request.auth.uid;
+        allow update: if isValidId(datasetId) && isValidId(chunkId) &&
+          resource != null &&
+          isSignedIn() &&
+          isValidDatasetChunk(incoming()) &&
+          existing().kind == 'cleaned' &&
+          incoming().kind == 'cleaned' &&
+          incoming().datasetId == existing().datasetId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          (isAdmin() || get(/databases/$(database)/documents/datasets/$(datasetId)).data.ownerId == request.auth.uid) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['rows', 'chunkIndex']);
+        allow delete: if isValidId(datasetId) && isValidId(chunkId) && resource != null && (
+          isAdmin() ||
+          (isSignedIn() && get(/databases/$(database)/documents/datasets/$(datasetId)).data.ownerId == request.auth.uid)
+        );
+      }
+    }
+
+    // Cleaning History Collection
+    match /cleaningHistory/{historyId} {
+      allow get: if isValidId(historyId) && isSignedIn() && (isAdmin() || (resource != null && isOwner(existing().ownerId)));
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(historyId) &&
+        isSignedIn() &&
+        isValidCleaningHistory(incoming()) &&
+        incoming().id == historyId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/datasets/$(incoming().datasetId)) &&
+        get(/databases/$(database)/documents/datasets/$(incoming().datasetId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(historyId) &&
+        resource != null &&
+        isValidCleaningHistory(incoming()) &&
+        existing().status == 'completed' &&
+        incoming().id == existing().id &&
+        incoming().datasetId == existing().datasetId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+        );
+      allow delete: if isValidId(historyId) && resource != null && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // AI Suggestions Collection
+    match /aiSuggestions/{suggestionId} {
+      allow get: if isValidId(suggestionId) && isSignedIn() && (isAdmin() || (resource != null && isOwner(existing().ownerId)));
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(suggestionId) &&
+        isSignedIn() &&
+        isValidAiSuggestion(incoming()) &&
+        incoming().id == suggestionId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/datasets/$(incoming().datasetId)) &&
+        get(/databases/$(database)/documents/datasets/$(incoming().datasetId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(suggestionId) &&
+        resource != null &&
+        isValidAiSuggestion(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().datasetId == existing().datasetId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(existing().ownerId) && existing().status == 'pending' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isValidId(suggestionId) && resource != null && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Reports Collection
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (isAdmin() || (resource != null && isOwner(existing().ownerId)));
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(reportId) &&
+        isSignedIn() &&
+        isValidReport(incoming()) &&
+        incoming().id == reportId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/datasets/$(incoming().datasetId)) &&
+        get(/databases/$(database)/documents/datasets/$(incoming().datasetId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(reportId) && resource != null && isAdmin() && isValidReport(incoming());
+      allow delete: if isValidId(reportId) && resource != null && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Audit Logs Collection
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (isAdmin() || (resource != null && isOwner(existing().userId)));
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isValidId(logId) &&
+        isSignedIn() &&
+        isValidAuditLog(incoming()) &&
+        incoming().id == logId &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
